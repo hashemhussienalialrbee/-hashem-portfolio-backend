@@ -1,16 +1,14 @@
+import base64
 import os
-import uuid
 from fastapi import APIRouter, Depends, HTTPException, UploadFile, File
 
 from .. import auth
 
 router = APIRouter(prefix="/api", tags=["upload"])
 
-UPLOAD_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(__file__))), "uploads")
-os.makedirs(UPLOAD_DIR, exist_ok=True)
-
-ALLOWED_EXTENSIONS = {".png", ".jpg", ".jpeg", ".webp", ".gif"}
-MAX_FILE_SIZE = 5 * 1024 * 1024  # 5 MB
+ALLOWED_EXTENSIONS = {".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg",
+                       ".webp": "image/webp", ".gif": "image/gif"}
+MAX_FILE_SIZE = 2 * 1024 * 1024  # 2 MB (images are stored inline in the database)
 
 
 @router.post("/upload")
@@ -19,16 +17,17 @@ async def upload_image(
     _admin=Depends(auth.get_current_admin),
 ):
     ext = os.path.splitext(file.filename or "")[1].lower()
-    if ext not in ALLOWED_EXTENSIONS:
+    mime = ALLOWED_EXTENSIONS.get(ext)
+    if not mime:
         raise HTTPException(status_code=400, detail="Only image files are allowed (png, jpg, jpeg, webp, gif).")
 
     contents = await file.read()
     if len(contents) > MAX_FILE_SIZE:
-        raise HTTPException(status_code=400, detail="Image is too large (max 5MB).")
+        raise HTTPException(status_code=400, detail="Image is too large (max 2MB). Please compress it first.")
 
-    filename = f"{uuid.uuid4().hex}{ext}"
-    filepath = os.path.join(UPLOAD_DIR, filename)
-    with open(filepath, "wb") as f:
-        f.write(contents)
+    encoded = base64.b64encode(contents).decode("ascii")
+    data_url = f"data:{mime};base64,{encoded}"
 
-    return {"url": f"/uploads/{filename}"}
+    # Stored directly in the database as a data URL — no disk file involved,
+    # so it survives free-tier server restarts.
+    return {"url": data_url}

@@ -19,7 +19,7 @@ class Project(Base):
     tools = Column(String(300), default="")  # comma separated
     metrics = Column(String(300), default="")  # e.g. "Revenue:$26.8M,Margin:48.7%"
     github_url = Column(String(300), default="")
-    image_url = Column(String(500), default="")
+    image_url = Column(Text, default="")
     order = Column(Integer, default=0)
 
 
@@ -51,7 +51,7 @@ class Certification(Base):
     title = Column(String(250), nullable=False)
     issuer = Column(String(200), default="")
     date = Column(String(50), default="")
-    image_url = Column(String(500), default="")
+    image_url = Column(Text, default="")
     order = Column(Integer, default=0)
 
 
@@ -92,7 +92,7 @@ class Event(Base):
     organizer = Column(String(200), default="")
     date = Column(String(50), default="")
     link = Column(String(400), default="")
-    image_url = Column(String(500), default="")
+    image_url = Column(Text, default="")
     order = Column(Integer, default=0)
 
 
@@ -140,4 +140,4 @@ class Profile(Base):
     stat_hours = Column(String(50), default="")
     stat_data = Column(String(50), default="")
     skills_tags = Column(String(500), default="")  # comma separated pills
-    photo_url = Column(String(500), default="")
+    photo_url = Column(Text, default="")
