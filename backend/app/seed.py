@@ -17,12 +17,18 @@ def run():
     Base.metadata.create_all(bind=engine)
     db = SessionLocal()
 
-    # ---- Admin account ----
-    if not db.query(models.AdminUser).filter_by(username=ADMIN_USERNAME).first():
+    # ---- Admin account (env vars are the single source of truth) ----
+    # Remove any admin that doesn't match ADMIN_USERNAME (e.g. old default accounts)
+    db.query(models.AdminUser).filter(models.AdminUser.username != ADMIN_USERNAME).delete(synchronize_session=False)
+    admin = db.query(models.AdminUser).filter_by(username=ADMIN_USERNAME).first()
+    if admin is None:
         db.add(models.AdminUser(
             username=ADMIN_USERNAME,
             hashed_password=auth.get_password_hash(ADMIN_PASSWORD),
         ))
+    elif not auth.verify_password(ADMIN_PASSWORD, admin.hashed_password):
+        # Password changed in env -> rotate the stored hash
+        admin.hashed_password = auth.get_password_hash(ADMIN_PASSWORD)
 
     # ---- Profile ----
     if not db.query(models.Profile).first():
@@ -265,7 +271,7 @@ def run():
 
     db.commit()
     db.close()
-    print(f"✅ Seed complete. Admin login -> username: {ADMIN_USERNAME} / password: {ADMIN_PASSWORD}")
+    print("✅ Seed complete. Admin account synced from environment variables.")
 
 
 if __name__ == "__main__":
